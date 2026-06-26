@@ -1,0 +1,402 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { Volume2, CheckCircle2, XCircle, Home, Star, Trophy, ArrowLeft } from 'lucide-react';
+
+// --- AUDIO ENGINE ---
+let audioCtx = null;
+
+const initAudio = () => {
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  }
+  if (audioCtx.state === 'suspended') {
+    audioCtx.resume();
+  }
+};
+
+const playSynthSound = (freqs, duration, type = 'sine', delayBetween = 0) => {
+  initAudio();
+  freqs.forEach((freq, index) => {
+    setTimeout(() => {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      
+      gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
+      
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      
+      osc.start();
+      osc.stop(audioCtx.currentTime + duration);
+    }, index * delayBetween * 1000);
+  });
+};
+
+const playSuccessSFX = () => playSynthSound([523.25, 659.25, 783.99, 1046.50], 0.15, 'triangle', 0.08);
+const playErrorSFX = () => playSynthSound([300, 200], 0.2, 'square', 0.1);
+const playClickSFX = () => playSynthSound([600], 0.05, 'sine');
+
+const speak = (text) => {
+  if ('speechSynthesis' in window) {
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = 'en-US';
+    utterance.rate = 0.85; // Slower for kids
+    window.speechSynthesis.speak(utterance);
+  }
+};
+
+const shuffleArray = (array) => {
+  const newArr = [...array];
+  for (let i = newArr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [newArr[i], newArr[j]] = [newArr[j], newArr[i]];
+  }
+  return newArr;
+};
+
+// --- DATA ---
+const VOCABULARY = {
+  sea: [
+    { id: 'shark', word: 'Shark', emoji: '🦈', sentence: 'It has big teeth.' },
+    { id: 'octopus', word: 'Octopus', emoji: '🐙', sentence: 'It has eight arms.' },
+    { id: 'crab', word: 'Crab', emoji: '🦀', sentence: 'It walks sideways.' },
+    { id: 'whale', word: 'Whale', emoji: '🐳', sentence: 'It is very big.' },
+    { id: 'turtle', word: 'Turtle', emoji: '🐢', sentence: 'It has a hard shell.' },
+    { id: 'dolphin', word: 'Dolphin', emoji: '🐬', sentence: 'It likes to jump.' },
+    { id: 'fish', word: 'Fish', emoji: '🐟', sentence: 'It swims in the sea.' },
+    { id: 'jellyfish', word: 'Jellyfish', emoji: '🪼', sentence: 'It is soft and clear.' },
+    { id: 'shell', word: 'Shell', emoji: '🐚', sentence: 'You find it on the beach.' },
+    { id: 'starfish', word: 'Starfish', emoji: '⭐', sentence: 'It looks like a star.' }
+  ],
+  gadgets: [
+    { id: 'phone', word: 'Phone', emoji: '📱', sentence: 'You use it to call.' },
+    { id: 'laptop', word: 'Laptop', emoji: '💻', sentence: 'A computer you can carry.' },
+    { id: 'watch', word: 'Watch', emoji: '⌚', sentence: 'It tells the time.' },
+    { id: 'headphones', word: 'Headphones', emoji: '🎧', sentence: 'You use them to listen.' },
+    { id: 'camera', word: 'Camera', emoji: '📷', sentence: 'It takes photos.' },
+    { id: 'robot', word: 'Robot', emoji: '🤖', sentence: 'A machine that moves.' },
+    { id: 'tablet', word: 'Tablet', emoji: '📲', sentence: 'A big screen to play.' },
+    { id: 'keyboard', word: 'Keyboard', emoji: '⌨️', sentence: 'You use it to type.' },
+    { id: 'mouse', word: 'Mouse', emoji: '🖱️', sentence: 'You use it to click.' },
+    { id: 'gamepad', word: 'Gamepad', emoji: '🎮', sentence: 'You use it to play games.' }
+  ]
+};
+
+// --- COMPONENTS ---
+
+export default function KidsVocabAdventure() {
+  const [screen, setScreen] = useState('welcome'); // welcome, menu, learn, quiz, score
+  const [category, setCategory] = useState(null);
+  const [score, setScore] = useState(0);
+
+  const startGame = (cat) => {
+    initAudio();
+    playClickSFX();
+    setCategory(cat);
+    setScreen('menu');
+  };
+
+  const getThemeColor = () => {
+    if (category === 'sea') return 'bg-blue-500';
+    if (category === 'gadgets') return 'bg-fuchsia-500';
+    return 'bg-sky-400';
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-50 font-sans text-slate-800 flex justify-center items-center p-2 sm:p-4">
+      <div className="w-full max-w-3xl bg-white shadow-2xl overflow-hidden rounded-[30px] border-4 border-white flex flex-col min-h-[600px] h-[90vh] max-h-[800px]">
+        
+        {/* Header */}
+        <div className={`${getThemeColor()} text-white text-center py-4 px-6 shadow-sm z-10 transition-colors duration-500 flex justify-center items-center relative`}>
+          {screen !== 'welcome' && (
+             <button 
+               onClick={() => { playClickSFX(); setScreen('welcome'); setCategory(null); }}
+               className="absolute left-4 bg-white/20 hover:bg-white/30 p-2 rounded-full transition-colors"
+             >
+               <Home size={24} />
+             </button>
+          )}
+          <h1 className="text-2xl sm:text-3xl font-black tracking-wide flex items-center gap-2">
+            <Star className="text-yellow-300 fill-yellow-300" size={24} /> 
+            Magic English 
+            <Star className="text-yellow-300 fill-yellow-300" size={24} />
+          </h1>
+        </div>
+
+        {/* Content */}
+        <div className="flex-1 overflow-y-auto bg-slate-50 relative p-4 sm:p-6">
+          {screen === 'welcome' && <WelcomeScreen onStart={startGame} />}
+          {screen === 'menu' && <MenuScreen category={category} onSelect={(s) => { playClickSFX(); setScreen(s); }} />}
+          {screen === 'learn' && <LearnScreen category={category} onBack={() => { playClickSFX(); setScreen('menu'); }} />}
+          {screen === 'quiz' && <QuizScreen category={category} onFinish={(s) => { setScore(s); setScreen('score'); }} onBack={() => { playClickSFX(); setScreen('menu'); }} />}
+          {screen === 'score' && <ScoreScreen score={score} total={VOCABULARY[category].length} onHome={() => { playClickSFX(); setScreen('welcome'); setCategory(null); }} onReplay={() => { playClickSFX(); setScreen('quiz'); }} />}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function WelcomeScreen({ onStart }) {
+  return (
+    <div className="flex flex-col items-center justify-center h-full text-center animate-in fade-in zoom-in duration-500">
+      <div className="text-7xl sm:text-8xl mb-4 animate-bounce">🐳🤖</div>
+      <h2 className="text-4xl font-black text-sky-500 mb-2">Hello!</h2>
+      <p className="text-xl text-slate-600 mb-8 font-bold">What do you want to learn today?</p>
+      
+      <div className="flex flex-col sm:flex-row gap-4 w-full max-w-lg">
+        <button 
+          onClick={() => onStart('sea')} 
+          className="flex-1 bg-blue-500 hover:bg-blue-600 active:scale-95 transition-all text-white text-2xl font-black py-6 px-4 rounded-3xl shadow-lg border-b-8 border-blue-700 flex flex-col items-center"
+        >
+          <span className="text-5xl mb-2">🌊</span>
+          Deep Sea
+        </button>
+        <button 
+          onClick={() => onStart('gadgets')} 
+          className="flex-1 bg-fuchsia-500 hover:bg-fuchsia-600 active:scale-95 transition-all text-white text-2xl font-black py-6 px-4 rounded-3xl shadow-lg border-b-8 border-fuchsia-700 flex flex-col items-center"
+        >
+          <span className="text-5xl mb-2">📱</span>
+          Gadgets
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function MenuScreen({ category, onSelect }) {
+  const isSea = category === 'sea';
+  const color = isSea ? 'text-blue-500' : 'text-fuchsia-500';
+  const emoji = isSea ? '🌊' : '📱';
+
+  return (
+    <div className="flex flex-col items-center justify-center h-full text-center animate-in fade-in duration-300">
+      <div className="text-6xl mb-2">{emoji}</div>
+      <h2 className={`text-3xl font-black ${color} mb-8 capitalize`}>{category === 'sea' ? 'Deep Sea' : 'Gadgets'}</h2>
+      
+      <div className="grid grid-cols-1 gap-4 w-full max-w-sm">
+        <button 
+          onClick={() => onSelect('learn')}
+          className="bg-emerald-400 hover:bg-emerald-500 text-white font-black text-2xl py-5 rounded-2xl shadow-md border-b-4 border-emerald-600 active:scale-95 transition-transform flex justify-center items-center gap-3"
+        >
+          <Volume2 size={28} /> Listen & Learn
+        </button>
+        <button 
+          onClick={() => onSelect('quiz')}
+          className="bg-purple-400 hover:bg-purple-500 text-white font-black text-2xl py-5 rounded-2xl shadow-md border-b-4 border-purple-600 active:scale-95 transition-transform flex justify-center items-center gap-3"
+        >
+          <Trophy size={28} /> Play Quiz
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function LearnScreen({ category, onBack }) {
+  const items = VOCABULARY[category];
+
+  return (
+    <div className="animate-in fade-in duration-300 pb-10">
+      <div className="flex items-center mb-6">
+        <button onClick={onBack} className="bg-slate-200 text-slate-600 font-bold py-2 px-4 rounded-full flex items-center gap-2 hover:bg-slate-300 transition-colors">
+          <ArrowLeft size={20} /> Back
+        </button>
+        <h2 className="text-2xl font-black text-sky-500 ml-auto mr-auto">Listen & Learn</h2>
+        <div className="w-24"></div> {/* Spacer */}
+      </div>
+
+      <p className="text-center text-slate-500 mb-6 font-bold text-lg">Tap the cards to hear the words!</p>
+
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+        {items.map(item => (
+          <button
+            key={item.id}
+            onClick={() => { playClickSFX(); speak(`${item.word}. ${item.sentence}`); }}
+            className="bg-white border-4 border-slate-100 rounded-3xl p-4 flex flex-col items-center shadow-sm hover:border-sky-300 hover:shadow-md transition-all active:scale-95 text-center"
+          >
+            <div className="text-5xl sm:text-6xl mb-3 bg-slate-50 w-full rounded-2xl py-4">{item.emoji}</div>
+            <div className="font-black text-slate-700 text-lg sm:text-xl flex items-center justify-center gap-2 w-full">
+              {item.word} <Volume2 size={18} className="text-sky-400" />
+            </div>
+            <div className="text-xs sm:text-sm text-slate-500 font-bold mt-2 leading-tight">
+              {item.sentence}
+            </div>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function QuizScreen({ category, onFinish, onBack }) {
+  const [questions, setQuestions] = useState([]);
+  const [currentQIndex, setCurrentQIndex] = useState(0);
+  const [score, setScore] = useState(0);
+  const [selectedAnswer, setSelectedAnswer] = useState(null);
+  const [feedback, setFeedback] = useState(null); // 'correct' | 'wrong'
+
+  useEffect(() => {
+    const items = VOCABULARY[category];
+    const shuffled = shuffleArray([...items]);
+    
+    const generated = shuffled.map(target => {
+      let wrongPool = items.filter(v => v.id !== target.id);
+      wrongPool = shuffleArray(wrongPool).slice(0, 3);
+      return {
+        correctId: target.id,
+        word: target.word,
+        emoji: target.emoji,
+        options: shuffleArray([target, ...wrongPool])
+      };
+    });
+    setQuestions(generated);
+  }, [category]);
+
+  useEffect(() => {
+    if (questions.length > 0 && !selectedAnswer) {
+      speak(questions[currentQIndex].word);
+    }
+  }, [currentQIndex, questions]);
+
+  const handleAnswer = (optionId) => {
+    if (selectedAnswer) return;
+    
+    const isCorrect = optionId === questions[currentQIndex].correctId;
+    setSelectedAnswer(optionId);
+
+    if (isCorrect) {
+      playSuccessSFX();
+      speak("Correct!");
+      setFeedback('correct');
+      setScore(s => s + 1);
+    } else {
+      playErrorSFX();
+      speak("Incorrect!");
+      setFeedback('wrong');
+    }
+
+    setTimeout(() => {
+      if (currentQIndex < questions.length - 1) {
+        setCurrentQIndex(q => q + 1);
+        setSelectedAnswer(null);
+        setFeedback(null);
+      } else {
+        onFinish(score + (isCorrect ? 1 : 0));
+      }
+    }, 1800);
+  };
+
+  if (questions.length === 0) return <div className="p-10 text-center font-bold">Loading...</div>;
+
+  const currentQ = questions[currentQIndex];
+
+  return (
+    <div className="flex flex-col items-center min-h-full animate-in fade-in duration-300">
+      <div className="w-full flex justify-between items-center mb-6">
+        <button onClick={onBack} className="bg-slate-200 text-slate-600 font-bold py-1 px-3 rounded-full hover:bg-slate-300 transition-colors text-sm">
+           Back
+        </button>
+        <span className="font-bold text-lg bg-purple-100 text-purple-600 px-4 py-1 rounded-full border-2 border-purple-200">
+          {currentQIndex + 1} / {questions.length}
+        </span>
+      </div>
+
+      <p className="text-center text-slate-600 mb-4 font-black text-2xl">What is this?</p>
+
+      <div className="relative mb-8">
+        <div 
+          onClick={() => { playClickSFX(); speak(currentQ.word); }}
+          className={`text-8xl sm:text-9xl bg-white border-8 border-slate-100 rounded-[40px] w-48 h-48 sm:w-64 sm:h-64 flex items-center justify-center shadow-md cursor-pointer transition-transform active:scale-95 ${feedback === 'wrong' ? 'animate-[shake_0.4s_ease-in-out]' : ''}`}
+        >
+          {currentQ.emoji}
+        </div>
+        
+        {feedback === 'correct' && (
+          <div className="absolute inset-0 bg-emerald-400/20 rounded-[40px] flex items-center justify-center">
+            <CheckCircle2 className="text-emerald-500 w-24 h-24 drop-shadow-md animate-bounce" />
+          </div>
+        )}
+        {feedback === 'wrong' && (
+          <div className="absolute inset-0 bg-rose-400/20 rounded-[40px] flex items-center justify-center">
+            <XCircle className="text-rose-500 w-24 h-24 drop-shadow-md" />
+          </div>
+        )}
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 w-full max-w-md">
+        {currentQ.options.map(opt => {
+          let btnClass = "bg-white border-4 border-slate-100 text-slate-700 hover:border-purple-300 hover:bg-purple-50 active:scale-95";
+          
+          if (selectedAnswer) {
+            if (opt.id === currentQ.correctId) {
+              btnClass = "bg-emerald-400 border-emerald-500 text-white scale-105 shadow-lg shadow-emerald-200 z-10"; // Highlight correct
+            } else if (selectedAnswer === opt.id) {
+              btnClass = "bg-rose-400 border-rose-500 text-white"; // Highlight wrong selection
+            } else {
+              btnClass = "bg-slate-50 border-slate-100 text-slate-400 opacity-50"; // Dim others
+            }
+          }
+
+          return (
+            <button
+              key={opt.id}
+              onClick={() => handleAnswer(opt.id)}
+              disabled={!!selectedAnswer}
+              className={`p-4 sm:p-6 rounded-3xl font-black text-xl sm:text-2xl transition-all duration-300 ${btnClass}`}
+            >
+              {opt.word}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function ScoreScreen({ score, total, onHome, onReplay }) {
+  useEffect(() => {
+    playSuccessSFX();
+    if (score === total) speak("Perfect score! Amazing!");
+    else if (score >= total / 2) speak("Good job! You are learning fast.");
+    else speak("Keep practicing! You can do it.");
+  }, [score, total]);
+
+  let title = "Keep Trying!";
+  let emoji = "💪";
+  if (score === total) { title = "Perfect!"; emoji = "🌟"; }
+  else if (score >= total / 2) { title = "Good Job!"; emoji = "👍"; }
+
+  return (
+    <div className="flex flex-col items-center justify-center h-full text-center animate-in zoom-in duration-500">
+      <div className="text-7xl sm:text-8xl mb-4 animate-bounce">{emoji}</div>
+      <h2 className="text-4xl font-black text-amber-500 mb-6">{title}</h2>
+      
+      <div className="bg-amber-50 border-4 border-amber-200 rounded-3xl p-8 mb-8 w-full max-w-sm shadow-inner">
+        <h3 className="text-xl font-bold text-amber-700 mb-4 uppercase tracking-widest">Your Score</h3>
+        <div className="flex justify-center items-baseline gap-2 font-black text-amber-600">
+          <span className="text-7xl">{score}</span>
+          <span className="text-4xl text-amber-400">/</span>
+          <span className="text-4xl">{total}</span>
+        </div>
+      </div>
+
+      <div className="flex gap-4 w-full max-w-sm">
+        <button 
+          onClick={onHome} 
+          className="flex-1 bg-slate-200 hover:bg-slate-300 text-slate-700 text-xl font-black py-4 rounded-2xl shadow-sm border-b-4 border-slate-300 active:scale-95 transition-transform"
+        >
+          Home 🏠
+        </button>
+        <button 
+          onClick={onReplay} 
+          className="flex-1 bg-emerald-400 hover:bg-emerald-500 text-white text-xl font-black py-4 rounded-2xl shadow-sm border-b-4 border-emerald-600 active:scale-95 transition-transform"
+        >
+          Replay 🔄
+        </button>
+      </div>
+    </div>
+  );
+}
